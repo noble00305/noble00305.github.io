@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow"><!-- 시험 주소용. 공개할 때 뺀다 -->
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>업무 사진 카메라 - 광고 없이 날짜·장소가 찍히는 현장 카메라</title>
+<meta name="description" content="날짜, 시간, 장소, 작업 내용이 사진에 바로 찍히는 무료 웹 카메라입니다. 광고와 가입이 없습니다. 찍을 때마다 저장됐는지 확인해 알려 줍니다.">
+<meta property="og:title" content="업무 사진 카메라 - 광고 없음">
+<meta property="og:description" content="날짜와 장소가 사진에 바로 찍힙니다. 설치와 가입 없이 폰에서 여세요.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#14181b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+ <h1>업무 사진 카메라</h1>
+ <p class="lead">날짜와 장소가 사진에 바로 찍힙니다. 광고와 가입이 없습니다.</p>
+ <div class="warn" id="inapp" hidden>카카오톡 안에서 열려 있어 사진을 꺼내지 못할 수 있습니다. 찍기 전에 크롬이나 사파리에서 열어 주세요.<a id="ext">다른 브라우저로 열기</a></div>
+ <div class="demo" aria-hidden="true"><div class="tag"><b>12월 24일 14:30</b><span>한빛상가 3층 복도</span><span>작업 전 · 바닥 청소</span></div></div>
+ <label class="f"><span>장소</span><input id="place" maxlength="40" placeholder="예: 한빛상가 3층 복도" autocomplete="off"></label>
+ <label class="f"><span>작업 내용</span><input id="work" maxlength="40" placeholder="예: 바닥 청소" autocomplete="off"></label>
+ <button class="big" id="open">카메라 켜기</button>
+ <button class="line" id="toList" hidden></button>
+ <p class="msg" id="msg" role="alert"></p>
+ <button class="line" id="again" hidden>사진 다시 읽기</button>
+ <p class="keep">찍은 사진은 <b>갤러리가 아니라 이 브라우저 안에만</b> 저장됩니다. 브라우저가 스스로 지울 수도 있으니 그날 안에 꺼내 두세요.</p>
+ <p class="small">사진은 서버로 보내지 않습니다. 위치 권한도 묻지 않으며, 장소는 적은 그대로 찍힙니다. 몇 번 쓰였는지만 바깥 횟수 서비스(abacus)로 이름 없이 셉니다.</p>
+ <p class="small">날짜와 시간은 폰 시계를 따릅니다. 법적 증거용 위조 방지 기능은 없습니다.</p>
+</main>
+<section id="cam" hidden aria-label="카메라">
+ <div class="view" id="view"><video id="v" playsinline muted autoplay></video><canvas id="ov"></canvas><div id="flash"></div></div>
+ <div class="ctl">
+  <div class="steps" id="steps" role="group" aria-label="작업 단계"><button data-s="">없음</button><button data-s="작업 전">작업 전</button><button data-s="작업 중">작업 중</button><button data-s="작업 후">작업 후</button></div>
+  <p id="stat" role="status"></p>
+  <div class="bar"><button id="thumb" aria-label="찍은 사진 보기"></button><button id="shot" aria-label="사진 찍기"></button><button id="torch" hidden>불 켜기</button></div>
+  <div class="two"><button class="back" id="back">장소·내용 바꾸기</button><button id="get">사진 꺼내기</button></div>
+ </div>
+</section>
+<section id="list" hidden aria-label="찍은 사진">
+ <div class="top"><button id="lback">뒤로</button><h2 id="lt"></h2><button id="all">모두 고르기</button></div>
+ <p class="small pad">사진은 이 브라우저 안에만 있습니다. 인터넷 기록을 지우거나 며칠 열지 않으면 사라질 수 있으니, 오늘 「보내기」나 「폰에 저장」으로 꺼내 두세요. <span id="keepno" hidden>이 브라우저는 오래 보관해 준다고 약속하지 않았습니다.</span></p>
+ <div id="grid"></div>
+ <p class="msg pad" id="lmsg" role="alert"></p>
+ <div class="act"><button id="share">보내기</button><button id="save">폰에 저장</button><button id="del">지우기</button></div>
+</section>
+<dialog id="dlg"><p id="dq"></p><div><button id="dn">그대로 두기</button><button id="dy">지우기</button></div></dialog>
+<input type="file" id="native" accept="image/*" capture="environment" hidden>
+<script src="app.js"></script>
+</body>
+</html>
