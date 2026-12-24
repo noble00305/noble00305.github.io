@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id), LS = localStorage;
-let db, stream, step = LS.step || '', items = [], pick = new Set(), shots = 0, busy = false, failed = false, turn = 0;
+let db, stream, step = LS.step || '', items = [], pick = new Set(), shots = 0, busy = false, failed = false, sending = false, turn = 0;
 
 // ---- 사진 보관(IndexedDB): p = 큰 사진, m = 이름·시각·작은 그림·상태. 목록은 m 만 읽는다.
 const wait = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -29,11 +29,17 @@ async function keep(rec, data) {
   (await createImageBitmap(new Blob([back], { type: 'image/jpeg' }))).close();
   const r = { ...rec, id, ok: true }; await putMeta([r]); return r;
 }
+// 화면 목록은 번호로만 합친다: 같은 번호는 하나, 지운 번호는 되살아나지 않고, 저장소를 다시 읽어도 방금 찍은 것을 덮지 않는다.
+const gone = new Set();
+function join(r) {
+  if (gone.has(r.id)) return; const o = items.find(x => x.id === r.id);
+  if (o) { o.ok = o.ok || r.ok; o.out = Math.max(o.out, r.out); } else { items.push(r); items.sort((a, b) => a.id - b.id); }
+}
 // 한 장씩 읽는다. 한 장이 안 읽혀도 나머지는 보여 준다.
 async function load() {
   const ids = await wait((await tx('readonly')).objectStore('m').getAllKeys()), got = []; let bad = 0;
   for (const id of ids) { try { const r = await wait((await tx('readonly')).objectStore('m').get(id)); if (r) got.push(r); } catch { bad++; } }
-  items = got; face(); if (!$('list').hidden) grid(); return bad;
+  got.forEach(join); face(); if (!$('list').hidden) grid(); return bad;
 }
 const urls = new Map();
 const url = r => { if (!urls.has(r.id)) urls.set(r.id, URL.createObjectURL(new Blob([r.th], { type: 'image/jpeg' }))); return urls.get(r.id); };
@@ -93,7 +99,7 @@ async function take(src, w, h) {
   const L = lines(d), name = [`${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`, L[1], step].filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g, ' ');
   const s = document.createElement('canvas'), k = Math.min(1, 400 / Math.max(w, h)); s.width = Math.round(w * k); s.height = Math.round(h * k); s.getContext('2d').drawImage(c, 0, 0, s.width, s.height);
   const data = await jpeg(c, .92), th = await jpeg(s, .8), saving = keep({ at: d.getTime(), name, th, out: 0 }, data);
-  try { const r = await within(saving, 6000); items.push(r); }
+  try { const r = await within(saving, 6000); join(r); }
   catch (e) { saving.then(load, load).catch(() => { }); throw e; } // 늦게라도 들어갔으면 목록에는 보인다
   shots++; once('shot'); if (items.length >= 5) once('five'); face(); if (!$('list').hidden) grid();
 }
@@ -139,7 +145,7 @@ function grid() {
 }
 function acts() {
   const n = pick.size; $('lt').textContent = n ? `${n}장 골랐습니다` : `찍은 사진 ${items.length}장`; $('all').textContent = n && n === items.length ? '모두 풀기' : '모두 고르기'; $('all').disabled = !items.length;
-  for (const b of ['share', 'save', 'del']) $(b).disabled = !n;
+  for (const b of ['share', 'save', 'del']) $(b).disabled = !n || sending;
 }
 const chosen = () => items.filter(r => pick.has(r.id));
 // 고를 때 미리 읽어 둔다(누른 뒤 오래 읽으면 폰이 「보내기」 창을 막는다). 고른 것만 들고 있는다.
@@ -159,13 +165,13 @@ $('share').onclick = async () => {
   catch (e) { if (e.name === 'NotAllowedError') note('사진을 다 읽었습니다. 「보내기」를 한 번 더 눌러 주세요.'); else if (e.name !== 'AbortError') note('한 번에 보내지 못했습니다. 10장 이하로 골라 다시 눌러 주세요.', true); }
 };
 $('save').onclick = async () => {
-  $('save').disabled = true; const all = chosen(), rs = [], seen = {}; ready.clear();
+  $('save').disabled = true; const all = chosen(), rs = [], seen = {}; ready.clear(); sending = true; acts();
   for (const r of all) { // 한 장씩 읽어 내보낸다
     let d; try { d = await big(r.id); } catch { continue; }
     const k = seen[r.name] = (seen[r.name] || 0) + 1, a = document.createElement('a'), u = URL.createObjectURL(new Blob([d], { type: 'image/jpeg' })); d = null;
     a.href = u; a.download = r.name + (k > 1 ? `_${k}` : '') + '.jpg'; a.click(); rs.push(r); note(`${rs.length} / ${all.length}장 내려받는 중…`); setTimeout(() => URL.revokeObjectURL(u), 20000); await new Promise(z => setTimeout(z, 400));
   }
-  const n = rs.length, miss = all.length - n; if (n) once('out'); await out(rs, 1);
+  const n = rs.length, miss = all.length - n; sending = false; if (n) once('out'); await out(rs, 1);
   note((n ? `${n}장 내려받기를 요청했습니다. 끝났는지는 이 화면에서 알 수 없으니 ` + (/Android/.test(navigator.userAgent) ? '갤러리나 「내 파일」의 Download 폴더에서' : '브라우저의 내려받은 파일에서') + ' 사진이 열리는지 확인해 주세요. 브라우저가 허용을 물으면 「허용」을 눌러 주세요.' : '') + missed(miss), !!miss);
 };
 $('del').onclick = () => {
@@ -174,9 +180,9 @@ $('del').onclick = () => {
 };
 $('dn').onclick = () => $('dlg').close();
 $('dy').onclick = async () => {
-  $('dlg').close(); const ids = [...pick];
+  $('dlg').close(); const ids = [...pick]; if (sending) return; ids.forEach(id => gone.add(id));
   try { const t = await tx('readwrite'), e = ended(t); for (const id of ids) { t.objectStore('m').delete(id); t.objectStore('p').delete(id); } await e; }
-  catch (e) { console.error(e); return note('지우지 못했습니다. 다시 눌러 주세요.', true); }
+  catch (e) { console.error(e); ids.forEach(id => gone.delete(id)); return note('지우지 못했습니다. 다시 눌러 주세요.', true); }
   for (const id of ids) { URL.revokeObjectURL(urls.get(id)); urls.delete(id); } items = items.filter(r => !ids.includes(r.id)); pick.clear(); ready.clear(); grid(); face();
 };
 $('all').onclick = () => { if (pick.size === items.length) pick.clear(); else items.forEach(r => { pick.add(r.id); if (items.length <= MAX) prep(r); }); grid(); };
